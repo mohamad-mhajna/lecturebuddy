@@ -21,10 +21,6 @@
   <a href="#under-the-hood">Under the hood</a>
 </p>
 
-<p align="center">
-  <img src="docs/demo.gif" alt="Opening a lecture, switching the notes to Hebrew and Arabic, answering a practice question and asking the lecture" width="860">
-</p>
-
 ## Download (Windows)
 
 1. Go to [**Releases**](https://github.com/mohamad-mhajna/lecturebuddy/releases/latest) and download **`LectureBuddy-1.0.9-Windows.zip`**
