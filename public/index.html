@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>LectureBuddy</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9V3z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side" aria-label="LectureBuddy">
+    <div class="brand"><img src="/logo.svg" alt="" width="28" height="28">LectureBuddy</div>
+    <a class="btn primary new" id="newBtn" href="#/new"><svg class="i"><use href="#i-plus"/></svg><span>New lecture</span><svg class="i chev"><use href="#i-chevron"/></svg></a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-nav="home"><svg class="i"><use href="#i-home"/></svg>Home</a>
+      <a href="#/search" data-nav="search"><svg class="i"><use href="#i-search"/></svg>Search</a>
+      <a href="#/chat" data-nav="chat"><svg class="i"><use href="#i-chat"/></svg>Chat</a>
+      <a href="#/library" data-nav="library"><svg class="i"><use href="#i-library"/></svg>Library<span class="nav-busy hidden" id="navBusy" title="Making notes"></span></a>
+    </nav>
+    <label class="side-select" title="Language for notes, practice questions and answers. The app itself stays in English.">
+      <svg class="i"><use href="#i-lang"/></svg><span>Language</span>
+      <select id="langSel" aria-label="Language for notes and answers">
+        <option value="en">English</option><option value="ar">العربية</option><option value="he">עברית</option>
+      </select>
+    </label>
+    <button class="side-link" id="settingsBtn" type="button"><svg class="i"><use href="#i-settings"/></svg>Gemini key</button>
+  </aside>
+
+  <main class="main">
+    <!-- home -->
+    <section id="viewHome" class="view hidden">
+      <div class="greet-row"><span id="homeMascot" class="home-mascot"></span><h1 class="greet" id="greet">Hello!</h1></div>
+      <div class="actions">
+        <a class="action" href="#/new"><span class="atile blue"><svg class="i"><use href="#i-mic"/></svg></span>Record a lecture</a>
+        <label class="action" for="fileIn"><span class="atile violet"><svg class="i"><use href="#i-upload"/></svg></span>Upload a recording</label>
+        <a class="action" href="#/library" id="practiceLink"><span class="atile green"><svg class="i"><use href="#i-checks"/></svg></span>Practice questions</a>
+        <a class="action" href="#/search"><span class="atile pink"><svg class="i"><use href="#i-search"/></svg></span>Search your notes</a>
+      </div>
+      <p class="status err" id="homeErr" role="status"></p>
+      <section class="recent" id="recent"></section>
+      <section class="promo hidden" id="promo" aria-labelledby="promoTitle">
+        <div class="promo-copy">
+          <h2 id="promoTitle">Your lectures, turned into study notes</h2>
+          <ul class="promo-list">
+            <li><span class="ptile violet"><svg class="i"><use href="#i-notes"/></svg></span><div><b>Notes in minutes</b><span>A summary, key points and topics with the time each was said.</span></div></li>
+            <li><span class="ptile green"><svg class="i"><use href="#i-checks"/></svg></span><div><b>Practice for the exam</b><span>Questions built from what your lecturer actually said.</span></div></li>
+            <li><span class="ptile pink"><svg class="i"><use href="#i-chat"/></svg></span><div><b>Ask the lecture</b><span>Answers that jump to the exact minute in the recording.</span></div></li>
+          </ul>
+          <div class="promo-actions">
+            <button class="btn" id="promoRec" type="button"><svg class="i"><use href="#i-mic"/></svg>Record a lecture</button>
+            <label class="btn" for="fileIn"><svg class="i"><use href="#i-upload"/></svg>Upload a recording</label>
+          </div>
+          <button class="promo-hide" id="promoHide" type="button"><svg class="i"><use href="#i-clock"/></svg>Don't show this again</button>
+        </div>
+        <div class="promo-art" aria-hidden="true">
+          <svg class="wire" viewBox="0 0 220 120"><path d="M14 46 C 30 6, 100 4, 130 40 S 190 70, 196 36"/></svg>
+          <div class="call">
+            <div class="call-wave"><i style="height:18%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:38%"></i><i style="height:88%"></i><i style="height:56%"></i><i style="height:30%"></i><i style="height:64%"></i></div>
+            <div class="call-time">47:05</div>
+            <div class="call-btns"><i></i><i></i><i class="stop"></i></div>
+          </div>
+          <div class="doc">
+            <div class="doc-tabs"><b>Notes</b><span>Practice</span></div>
+            <p class="doc-title">Linked lists and stacks</p>
+            <p class="doc-text">A node holds a value and a pointer to the next node. Insert at the head in O(1).</p>
+            <i></i><i></i><i class="short"></i><i></i>
+          </div>
+          <div class="bubble"><i></i><i></i></div>
+        </div>
+      </section>
+      <form class="askbar" id="homeAsk">
+        <input id="homeAskIn" dir="auto" placeholder="Ask anything" autocomplete="off" aria-label="Ask about your lectures">
+        <button type="submit" aria-label="Send"><svg class="i"><use href="#i-arrow-up"/></svg></button>
+      </form>
+    </section>
+
+    <!-- search -->
+    <section id="viewSearch" class="view hidden">
+      <h1 class="page-title">Search</h1>
+      <div class="search-box"><svg class="i"><use href="#i-search"/></svg><input id="searchIn" type="search" placeholder="Search topics, terms and key points" autocomplete="off" aria-label="Search your notes"></div>
+      <div id="searchOut" class="search-out"></div>
+    </section>
+
+    <!-- chat across all lectures -->
+    <section id="viewChat" class="view hidden">
+      <div class="chat-head"><h1 class="page-title">Chat</h1><button class="link hidden" id="chatClear" type="button">Clear chat</button></div>
+      <div class="chat" id="libChat"></div>
+      <form class="askbar" id="libAsk">
+        <input id="libAskIn" dir="auto" placeholder="Ask anything about your lectures" autocomplete="off" aria-label="Ask about your lectures">
+        <button type="submit" aria-label="Send"><svg class="i"><use href="#i-arrow-up"/></svg></button>
+      </form>
+    </section>
+
+    <!-- library -->
+    <section id="viewLibrary" class="view hidden">
+      <h1 class="page-title">Library</h1>
+      <div class="courses" id="courseFilter"></div>
+      <div id="libList" class="lib"></div>
+    </section>
+
+    <!-- new lecture -->
+    <section id="viewNew" class="view hidden">
+      <div class="stage" id="recStage">
+        <div id="recover"></div>
+
+        <div class="recorder" id="recBox">
+              <header class="rec-head">
+                <input class="course" id="fCourse" list="courses" placeholder="Course name" autocomplete="off" aria-label="Course">
+                <datalist id="courses"></datalist>
+                <small id="recDate"></small>
+              </header>
+
+              <canvas class="wave" id="wave" aria-hidden="true"></canvas>
+
+              <div class="timer" id="recTime">00:00.00</div>
+              <p class="rec-state" id="recState">Ready to record</p>
+
+              <div class="controls">
+                <button class="pill start" id="recBtn" type="button"><span class="dot-red"></span>Record</button>
+                <button class="pill hidden" id="pauseBtn" type="button" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
+                <button class="pill stop hidden" id="stopBtn" type="button" aria-label="Stop and save"><span class="sq"></span></button>
+              </div>
+        </div>
+
+        <p class="silent hidden" id="recSilent">We can't hear anything. Check that your microphone is on and selected in Windows sound settings.</p>
+        <p class="hint">Keep the app open while recording · <label class="link" for="fileIn">Upload a recording</label> or drop a file here</p>
+        <input type="file" id="fileIn" accept="audio/*,video/*" hidden>
+
+        <div class="progress hidden" id="upProg">
+          <div class="progress-label"><span id="upLabel">Uploading</span><span id="upPct"></span></div>
+          <div class="bar"><i id="upBar"></i></div>
+        </div>
+        <p class="status err" id="newErr" role="status"></p>
+
+      </div>
+    </section>
+
+    <!-- first run: connect Gemini -->
+    <section id="viewSetup" class="view hidden">
+      <form class="setup" id="setupForm">
+        <h1 class="page-title" id="setupTitle">Connect Gemini</h1>
+        <p class="sub">LectureBuddy uses Google's Gemini to turn recordings into notes. The free key is enough, and you only do this once.</p>
+        <ol class="steps">
+          <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in</li>
+          <li>Click <b>Create API key</b> and copy it</li>
+          <li>Paste it here</li>
+        </ol>
+        <div class="key-row">
+          <input id="keyIn" type="password" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+          <button class="btn primary" type="submit" id="keySave">Connect</button>
+        </div>
+        <p class="status err" id="keyErr" role="status"></p>
+        <p class="hint">The key is saved only on this computer. <button class="link hidden" id="setupCancel" type="button">Cancel</button></p>
+        <p class="hint version" id="appVersion"></p>
+      </form>
+    </section>
+
+    <!-- lecture -->
+    <section id="viewLecture" class="view hidden">
+      <header class="lec-head">
+        <div class="lec-meta" id="lecMeta"></div>
+        <h1 class="page-title" id="lecTitle" contenteditable="plaintext-only" spellcheck="false" title="Click to rename"></h1>
+        <div class="lec-tools">
+          <button class="btn ghost" id="lecExport" type="button" title="Export notes" aria-label="Export notes"><svg class="i"><use href="#i-download"/></svg></button>
+          <button class="btn ghost danger" id="lecDelete" type="button" title="Delete lecture" aria-label="Delete lecture"><svg class="i"><use href="#i-trash"/></svg></button>
+        </div>
+      </header>
+
+      <div id="lecState"></div>
+
+      <div id="lecReady" class="hidden">
+        <div class="player"><audio id="audio" controls preload="metadata"></audio></div>
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" data-tab="notes" aria-selected="true">Notes</button>
+          <button role="tab" data-tab="practice">Practice</button>
+          <button role="tab" data-tab="ask">Ask</button>
+          <div class="langs" id="lecLangs" role="group" aria-label="Show the notes in">
+            <button type="button" data-lang="en">English</button><button type="button" data-lang="ar" lang="ar">العربية</button><button type="button" data-lang="he" lang="he">עברית</button>
+          </div>
+        </div>
+        <div class="panel" data-panel="notes" id="pNotes"></div>
+        <div class="panel hidden" data-panel="practice" id="pPractice"></div>
+        <div class="panel hidden" data-panel="ask">
+          <div class="chat" id="chat"></div>
+          <form class="askbar" id="askForm">
+            <input id="askIn" dir="auto" placeholder="Ask about this lecture" autocomplete="off" aria-label="Question about the lecture">
+            <button type="submit" aria-label="Send"><svg class="i"><use href="#i-arrow-up"/></svg></button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

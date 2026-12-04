@@ -1,0 +1,77 @@
+{
+  "name": "lecturebuddy",
+  "version": "1.0.8",
+  "description": "LectureBuddy: turns lecture recordings into study notes with Gemini. Desktop app for Windows.",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "app": "electron .",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "dist": "electron-builder --win"
+  },
+  "author": "Mohamad Mahajna",
+  "license": "MIT",
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "ffmpeg-static": "^5.2.0",
+    "multer": "^2.0.0"
+  },
+  "productName": "LectureBuddy",
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "com.mohamadmahajna.lecturebuddy",
+    "productName": "LectureBuddy",
+    "files": [
+      "main.js",
+      "server.js",
+      "public/**/*",
+      "build/icon.png",
+      "package.json",
+      "!node_modules/resedit/**",
+      "!node_modules/pe-library/**"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "LectureBuddy"
+    },
+    "portable": {
+      "artifactName": "LectureBuddy-${version}.exe"
+    },
+    "icon": "build/icon.ico",
+    "afterPack": "build/afterPack.cjs"
+  }
+}
