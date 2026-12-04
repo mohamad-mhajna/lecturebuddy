@@ -8,9 +8,9 @@ Record a lecture with one button (or upload a recording) and get study notes, pr
 
 ## Download (Windows)
 
-1. Go to the [**Releases**](https://github.com/mohamad-mhajna/lecturebuddy/releases/latest) page and download **`LectureBuddy-Windows.zip`**
+1. Go to the [**Releases**](https://github.com/mohamad-mhajna/lecturebuddy/releases/latest) page and download the **LectureBuddy Windows zip** (for example `LectureBuddy-1.0.8-Windows.zip`)
 2. Right-click the zip → **Extract All…**
-3. Open the folder and double-click **`LectureBuddy.exe`**. Nothing to install
+3. Open the folder and double-click the **LectureBuddy** `.exe` file. Nothing to install
 4. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app isn't signed with a paid certificate)
 5. Get a free Gemini key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey), paste it in the app, and press **Record**
 
