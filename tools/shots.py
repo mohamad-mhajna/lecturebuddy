@@ -1,0 +1,26 @@
+from playwright.sync_api import sync_playwright
+B="http://127.0.0.1:3312"; M="a1000000-0000-4000-8000-000000000001"; O="/home/claude/demo/shots/"
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(args=["--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"])
+    ctx=b.new_context(viewport={"width":1280,"height":800}, device_scale_factor=2, permissions=["microphone"])
+    pg=ctx.new_page(); pg.on("pageerror",lambda e:errs.append(str(e)))
+    def go(h, wait=900): pg.evaluate(f"location.hash='{h}'"); pg.wait_for_timeout(wait)
+    pg.goto(B); pg.wait_for_timeout(1200)
+    pg.evaluate("document.getElementById('greet').textContent='Good morning!'")
+    pg.screenshot(path=O+"home.png")
+    go(f"#/l/{M}"); pg.mouse.move(5,790); pg.screenshot(path=O+"notes-en.png")
+    pg.select_option("#langSel","he"); pg.wait_for_timeout(1500); pg.evaluate("document.getElementById('toast')?.remove()"); pg.screenshot(path=O+"notes-he.png")
+    pg.select_option("#langSel","ar"); pg.wait_for_timeout(1500); pg.evaluate("document.getElementById('toast')?.remove()"); pg.screenshot(path=O+"notes-ar.png")
+    pg.select_option("#langSel","en"); pg.wait_for_timeout(1500); pg.evaluate("document.getElementById('toast')?.remove()")
+    pg.click("[data-tab=practice]"); pg.wait_for_timeout(300)
+    pg.locator(".q").nth(0).locator(".opt").nth(0).click()
+    pg.locator(".q").nth(1).locator(".opt").nth(0).click()
+    pg.wait_for_timeout(300); pg.screenshot(path=O+"practice.png")
+    pg.click("[data-tab=ask]"); pg.wait_for_timeout(300); pg.locator("#askIn").blur(); pg.screenshot(path=O+"ask.png")
+    go("#/chat"); pg.locator("#libAskIn").blur(); pg.screenshot(path=O+"chat.png")
+    go("#/new"); pg.click("#recBtn"); pg.wait_for_timeout(9000)
+    pg.evaluate("document.getElementById('recSilent').classList.add('hidden')")
+    pg.screenshot(path=O+"record.png")
+    b.close()
+print("errors:",errs)
