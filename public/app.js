@@ -1,7 +1,7 @@
 // LectureBuddy — frontend
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtDate = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
 function clock(s) {
   s = Math.max(0, Math.round(s || 0));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
@@ -85,7 +85,7 @@ async function loadList() {
 }
 async function refreshAll() {
   await loadList();
-  if (current && location.hash === `#/l/${current.meta.id}` && current.meta.status !== "ready") openLecture(current.meta.id);
+  if (current && location.hash.split("?")[0] === `#/l/${current.meta.id}` && current.meta.status !== "ready") openLecture(current.meta.id);
 }
 let courseFilter = "";
 function drawRecent() {
@@ -206,7 +206,12 @@ async function startRecording() {
   catch { rid = null; }
 
   const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
-  rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 });
+  try { rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {}); }
+  catch {
+    stream.getTracks().forEach(t => t.stop()); stream = null;
+    if (rid) api(`/api/recordings/${rid}`, { method: "DELETE" }).catch(() => {});
+    rid = null; $("newErr").textContent = "Recording couldn't start. Try again, or upload a recording instead."; return;
+  }
   rec.ondataavailable = e => {
     if (!e.data.size) return;
     chunks.push(e.data); // kept in memory too, as a backup
@@ -240,6 +245,7 @@ function stopRecording() {
       } else {
         const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
         meta = await uploadFile(new File([new Blob(chunks, { type: mime })], `recording.${ext}`, { type: mime }));
+        if (rid) api(`/api/recordings/${rid}`, { method: "DELETE" }).catch(() => {});
       }
       resetRecorder();
       await loadList();
@@ -349,7 +355,7 @@ $("recover").onclick = async e => {
 /* ================= upload (button or drag & drop) ================= */
 $("fileIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (location.hash !== "#/new") location.hash = "#/new"; uploadAndOpen(f); };
 let dragDepth = 0;
-document.addEventListener("dragenter", e => { if (location.hash.startsWith("#/l/") || location.hash === "#/chat" || rec) return; e.preventDefault(); dragDepth++; document.body.classList.add("drop-over"); });
+document.addEventListener("dragenter", e => { if (rec || !e.dataTransfer?.types?.includes("Files")) return; e.preventDefault(); dragDepth++; document.body.classList.add("drop-over"); });
 document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("drop-over"); } });
 document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", e => {
@@ -358,7 +364,6 @@ document.addEventListener("drop", e => {
   if (!f || rec) return;
   if (location.hash !== "#/new") location.hash = "#/new";
   if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|wav|ogg|webm|aac|flac|mp4|mov|mkv)$/i.test(f.name)) { $("newErr").textContent = "That's not an audio or video file."; return; }
-  if (location.hash !== "#/new") location.hash = "#/new";
   uploadAndOpen(f);
 });
 async function uploadAndOpen(file) {
@@ -398,7 +403,8 @@ async function openLecture(id, opts = {}) {
   show("viewLecture");
   let data;
   try { data = await api(`/api/lectures/${id}?lang=${appLang}`); }
-  catch { location.hash = "#/library"; return; }
+  catch { if (location.hash.split("?")[0] === `#/l/${id}`) location.hash = "#/library"; return; }
+  if (location.hash.split("?")[0] !== `#/l/${id}`) return; // the user moved on meanwhile
   const wasReady = current?.meta?.id === id && current.meta.status === "ready" && current.lang === data.lang && !!current.notes;
   current = data;
   drawList();
@@ -444,7 +450,12 @@ async function openLecture(id, opts = {}) {
     a.readyState >= 1 ? go() : a.addEventListener("loadedmetadata", go, { once: true }); }
 }
 document.addEventListener("click", async e => {
-  if (e.target.closest("#retry")) { await api(`/api/lectures/${current.meta.id}/retry`, { method: "POST" }); await loadList(); openLecture(current.meta.id); }
+  const rb = e.target.closest("#retry");
+  if (rb && current) {
+    const id = current.meta.id; rb.disabled = true;
+    try { await api(`/api/lectures/${id}/retry`, { method: "POST" }); await loadList(); openLecture(id); }
+    catch (err) { rb.disabled = false; toast(err.message); }
+  }
   const t = e.target.closest("[data-seek]");
   if (t) { const a = $("audio"); a.currentTime = Number(t.dataset.seek); a.play().catch(() => {}); }
 });
@@ -463,21 +474,23 @@ $("lecTitle").addEventListener("blur", async e => {
 
 $("lecDelete").onclick = async () => {
   if (!current || !confirm(`Delete "${current.meta.title}"? The recording and notes will be removed from this computer.`)) return;
-  await api(`/api/lectures/${current.meta.id}`, { method: "DELETE" });
+  try { await api(`/api/lectures/${current.meta.id}`, { method: "DELETE" }); }
+  catch (err) { toast(err.message); return; }
   current = null; await loadList(); location.hash = "#/library";
 };
 
 /* export notes as a Markdown file */
 $("lecExport").onclick = () => {
+  if (!current?.notes) return;
   const { meta: m, notes: n } = current;
   const md = [
     `# ${m.title}`, `${[m.course, fmtDate(m.createdAt), clock(m.duration)].filter(Boolean).join(" · ")}`, "",
-    "## Summary", n.summary, "",
+    "## Summary", n.summary || "", "",
     "## Key points", ...(n.key_points || []).map(p => `- ${p}`), "",
     "## Topics", ...(n.topics || []).flatMap(t => [`### ${t.title} (${t.time})`, t.notes, ""]),
     "## Terms", ...(n.terms || []).map(t => `- **${t.term}** (${t.time}): ${t.explanation}`), "",
     "## Practice questions", ...(n.questions || []).flatMap((q, i) => [
-      `${i + 1}. ${q.question}`, ...(q.kind === "multiple" ? q.options.map(o => `   - ${o}`) : []),
+      `${i + 1}. ${q.question}`, ...(q.kind === "multiple" ? (q.options || []).map(o => `   - ${o}`) : []),
       `   **Answer:** ${q.answer}. ${q.explanation}`, ""]),
   ].join("\n");
   const a = document.createElement("a");
@@ -515,8 +528,10 @@ async function showLectureIn(lang) {
   if (current.lang === lang && current.notes) return;
   const id = current.meta.id;
   if (current.available?.includes(lang) || current.original === lang) {
-    const data = await api(`/api/lectures/${id}?lang=${lang}`);
+    let data;
+    try { data = await api(`/api/lectures/${id}?lang=${lang}`); } catch { return translateTo(lang); }
     if (current?.meta?.id !== id) return;
+    if (!data.notes || data.lang !== lang) return translateTo(lang);
     Object.assign(current, { notes: data.notes, lang: data.lang, available: data.available });
     drawNotes(data.notes, lang); drawPractice(data.notes.questions || [], lang); drawLangs();
   } else translateTo(lang);
@@ -617,16 +632,18 @@ $("chat").onclick = e => { const b = e.target.closest("[data-idea]"); if (b) { $
 $("askForm").onsubmit = async e => {
   e.preventDefault();
   const q = $("askIn").value.trim(); if (!q || !current) return;
+  const lec = current;
   $("askIn").value = "";
-  current.chat = [...(current.chat || []), { role: "user", text: q }];
+  lec.chat = [...(lec.chat || []), { role: "user", text: q }];
   drawChat();
   $("chat").insertAdjacentHTML("beforeend", `<div class="msg model thinking"><span class="avatar">${mascot(28, "working")}</span><div class="hint">Looking through the lecture…</div></div>`);
   const btn = $("askForm").querySelector("button"); btn.disabled = true;
   try {
-    const { answer } = await api(`/api/lectures/${current.meta.id}/ask`, { method: "POST", body: JSON.stringify({ question: q, lang: appLang }) });
-    current.chat.push({ role: "model", text: answer });
-  } catch (err) { current.chat.push({ role: "model", text: err.message }); }
+    const { answer } = await api(`/api/lectures/${lec.meta.id}/ask`, { method: "POST", body: JSON.stringify({ question: q, lang: appLang }) });
+    lec.chat.push({ role: "model", text: answer });
+  } catch (err) { lec.chat.push({ role: "model", text: err.message }); }
   btn.disabled = false;
+  if (current !== lec) return;
   drawChat();
   window.scrollTo({ top: document.body.scrollHeight });
   $("askIn").focus();
@@ -697,8 +714,10 @@ function drawLibChat() {
     : `<div class="empty small">${mascot(72)}<p class="hint">Ask me about any of your lectures. My answers link to the lecture and the minute it was said.</p></div>
        <div class="ideas">${LIB_IDEAS.map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join("")}</div>`;
 }
+let libChatLoad = null;
 async function openLibChat() {
-  if (!libChat) { try { libChat = await api("/api/chat"); } catch { libChat = []; } }
+  libChatLoad ||= api("/api/chat").then(c => { libChat = Array.isArray(c) ? c : []; }, () => { libChat = []; });
+  await libChatLoad;
   drawLibChat();
   if (!pendingAsk) $("libAskIn").focus();
 }
@@ -719,7 +738,9 @@ async function askLibrary(q) {
 }
 $("libAsk").onsubmit = e => { e.preventDefault(); const q = $("libAskIn").value.trim(); if (!q) return; $("libAskIn").value = ""; askLibrary(q); };
 $("libChat").onclick = e => { const b = e.target.closest("[data-idea]"); if (b) askLibrary(b.dataset.idea); };
-$("chatClear").onclick = async () => { await api("/api/chat", { method: "DELETE" }); libChat = []; drawLibChat(); };
+$("chatClear").onclick = async () => {
+  try { await api("/api/chat", { method: "DELETE" }); libChat = []; drawLibChat(); } catch (err) { toast(err.message); }
+};
 $("homeAsk").onsubmit = async e => {
   e.preventDefault();
   const q = $("homeAskIn").value.trim(); if (!q) return;

@@ -46,6 +46,16 @@ try {
 let ai = KEY ? new GoogleGenAI({ apiKey: KEY }) : null;
 
 const app = express();
+app.use((req, res, next) => {
+  const host = String(req.headers.host || "");
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) return res.status(403).end();
+  const origin = req.headers.origin;
+  if (origin && origin !== "null") {
+    try { if (new URL(origin).host !== host) return res.status(403).json({ error: "Not allowed." }); }
+    catch { return res.status(403).end(); }
+  }
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/media", express.static(DATA)); // audio with range support for seeking
@@ -59,16 +69,35 @@ async function readJSON(file, fallback = null) {
   try { return JSON.parse(await fs.readFile(file, "utf8")); } catch { return fallback; }
 }
 async function writeJSON(file, data) {
-  const tmp = file + ".tmp";
+  const tmp = `${file}.${crypto.randomUUID()}.tmp`; // unique, so two writes never share a temp file
   await fs.writeFile(tmp, JSON.stringify(data, null, 2));
   await fs.rename(tmp, file);
 }
-const getMeta = id => readJSON(path.join(dir(id), "meta.json"));
-async function setMeta(id, patch) {
-  const m = { ...(await getMeta(id)), ...patch, updatedAt: new Date().toISOString() };
-  await writeJSON(path.join(dir(id), "meta.json"), m);
-  return m;
+// run read-modify-write updates of one file one after another, so no change is lost
+const locks = new Map();
+function serial(key, fn) {
+  const next = (locks.get(key) || Promise.resolve()).catch(() => {}).then(fn);
+  locks.set(key, next);
+  next.finally(() => { if (locks.get(key) === next) locks.delete(key); }).catch(() => {});
+  return next;
 }
+const getMeta = id => readJSON(path.join(dir(id), "meta.json"));
+// patch is an object, or a function (current meta) => object
+function setMeta(id, patch) {
+  return serial("meta:" + id, async () => {
+    const cur = await getMeta(id);
+    if (!cur) throw new Error("This lecture was deleted.");
+    const m = { ...cur, ...(typeof patch === "function" ? patch(cur) : patch), updatedAt: new Date().toISOString() };
+    await writeJSON(path.join(dir(id), "meta.json"), m);
+    return m;
+  });
+}
+const updateConfig = patch => serial("config", async () => {
+  const cfg = await readJSON(CONFIG, {});
+  const next = { ...cfg, ...(typeof patch === "function" ? patch(cfg) : patch) };
+  await writeJSON(CONFIG, next);
+  return next;
+});
 
 // ---------- audio: compress to small mono mp3 ----------
 function compress(input, output) {
@@ -238,7 +267,7 @@ async function generate(params, { waitOnLimit = false } = {}) {
         if (m !== MODEL) {
           MODEL = m;
           console.log(`  Using Gemini model ${m}`);
-          try { await writeJSON(CONFIG, { ...(await readJSON(CONFIG, {})), model: m }); } catch {}
+          try { await updateConfig({ model: m }); } catch {}
         }
         return r;
       } catch (e) {
@@ -261,55 +290,71 @@ function friendly(e) {
   if (/404|NOT_FOUND|no longer available/i.test(msg)) return "Google has retired the AI models this version of LectureBuddy uses. Download the latest version of the app.";
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network/i.test(msg)) return "Can't reach Google right now. Check your internet connection and try again.";
   if (/429|RESOURCE_EXHAUSTED|quota/i.test(msg)) return "The free Gemini quota ran out for today or for this minute. Try again later.";
+  if (e instanceof SyntaxError || /JSON/i.test(msg)) return "Gemini's answer came back incomplete. Try again.";
   return msg.length > 300 ? msg.slice(0, 300) + "…" : msg;
 }
 
+// Gemini's text, or a clear error when it returned nothing (for example a blocked answer)
+function textOf(r) {
+  const t = (r?.text || "").trim();
+  if (!t) throw new Error("Gemini didn't return an answer this time (it may have been blocked). Try again.");
+  return t;
+}
+// keep only well-formed questions: a multiple-choice question needs at least two options
+const tidyQuestions = qs => (Array.isArray(qs) ? qs : []).filter(q => q && q.question).map(q => ({
+  ...q, kind: q.kind === "multiple" && Array.isArray(q.options) && q.options.length >= 2 ? "multiple" : "open",
+}));
+
 // ---------- processing queue (one lecture at a time) ----------
 const queue = [];
-let busy = false;
+let busy = false, processing = null;
 function enqueue(id) { if (!queue.includes(id)) queue.push(id); run(); }
 async function run() {
   if (busy) return;
   busy = true;
   while (queue.length) {
     const id = queue.shift();
+    processing = id;
     try { await processLecture(id); }
     catch (e) { console.error(e); await setMeta(id, { status: "error", stage: "", error: friendly(e) }).catch(() => {}); }
+    finally { processing = null; }
   }
   busy = false;
 }
 
 async function processLecture(id) {
-  if (!ai) throw new Error("No Gemini key is set. Open Settings in the sidebar and add one.");
+  if (!(await getMeta(id))) return; // deleted while waiting
+  if (!ai) throw new Error("No Gemini key is set. Open Gemini key in the sidebar and add one.");
   const meta = await setMeta(id, { status: "processing", stage: "sending", error: "" });
   const audio = path.join(dir(id), "audio.mp3");
 
   let file = await withRetry(() => ai.files.upload({ file: audio, config: { mimeType: "audio/mpeg" } }));
-  for (let i = 0; String(file.state) === "PROCESSING" && i < 120; i++) {
-    await sleep(3000);
-    file = await ai.files.get({ name: file.name });
-  }
-  if (String(file.state) !== "ACTIVE") throw new Error("Gemini couldn't process the audio file.");
-  await setMeta(id, { stage: "listening" });
-
   try {
+    for (let i = 0; String(file.state) === "PROCESSING" && i < 120; i++) {
+      await sleep(3000);
+      file = await ai.files.get({ name: file.name });
+    }
+    if (String(file.state) !== "ACTIVE") throw new Error("Gemini couldn't process the audio file.");
+    await setMeta(id, { stage: "listening" });
+
     const res = await generate({
       contents: createUserContent([createPartFromUri(file.uri, file.mimeType), notesPrompt(meta, LANGS[meta.notesLang] ? meta.notesLang : "en")]),
-      config: { responseMimeType: "application/json", responseSchema: NOTES_SCHEMA },
+      config: { responseMimeType: "application/json", responseSchema: NOTES_SCHEMA, maxOutputTokens: 32768 },
     }, { waitOnLimit: true });
     await setMeta(id, { stage: "writing" });
-    const notes = JSON.parse(res.text);
-    notes.questions = (notes.questions || []).map(q => ({
-      ...q,
-      kind: q.kind === "multiple" && Array.isArray(q.options) && q.options.length >= 2 ? "multiple" : "open",
-    }));
+    const notes = JSON.parse(textOf(res));
+    if (!notes || typeof notes.summary !== "string") throw new Error("Gemini's answer came back incomplete. Try again.");
+    notes.questions = tidyQuestions(notes.questions);
     notes.lang = LANGS[meta.notesLang] ? meta.notesLang : "en";
+    if (!(await getMeta(id))) return; // deleted while Gemini was working
     await writeJSON(path.join(dir(id), "notes.json"), notes);
-    await setMeta(id, {
+    // old translations belong to the previous notes
+    for (const l of Object.keys(LANGS)) await fs.rm(path.join(dir(id), `notes-${l}.json`), { force: true });
+    await setMeta(id, cur => ({
       status: "ready", stage: "",
-      title: meta.titleFromUser ? meta.title : (notes.title || meta.title),
+      title: cur.titleFromUser ? cur.title : (notes.title || cur.title), // a rename made meanwhile wins
       usage: res.usageMetadata?.totalTokenCount || null,
-    });
+    }));
   } finally {
     ai.files.delete({ name: file.name }).catch(() => {});
   }
@@ -325,19 +370,18 @@ app.post("/api/settings", async (req, res) => {
   const lang = String(req.body.notesLang || "");
   if (!LANGS[lang]) return res.status(400).json({ error: "Unknown language." });
   NOTES_LANG = lang;
-  await writeJSON(CONFIG, { ...(await readJSON(CONFIG, {})), notesLang: lang });
+  await updateConfig({ notesLang: lang });
   res.json({ notesLang: lang });
 });
 
 // small UI preferences (e.g. the hidden intro card), kept in config.json
 app.get("/api/prefs", async (_req, res) => res.json((await readJSON(CONFIG, {})).prefs || {}));
-app.post("/api/prefs", express.json(), async (req, res) => {
+app.post("/api/prefs", async (req, res) => {
   const ip = req.socket.remoteAddress || "";
   if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip)) return res.status(403).end();
-  const cfg = await readJSON(CONFIG, {});
-  const prefs = { ...(cfg.prefs || {}), ...Object.fromEntries(Object.entries(req.body || {}).filter(([k, v]) => /^[a-zA-Z]{1,32}$/.test(k) && typeof v === "boolean")) };
-  await writeJSON(CONFIG, { ...cfg, prefs });
-  res.json(prefs);
+  const add = Object.fromEntries(Object.entries(req.body || {}).filter(([k, v]) => /^[a-zA-Z]{1,32}$/.test(k) && typeof v === "boolean"));
+  const cfg = await updateConfig(c => ({ prefs: { ...(c.prefs || {}), ...add } }));
+  res.json(cfg.prefs);
 });
 
 // save the Gemini key from the setup screen (only reachable from this computer)
@@ -353,7 +397,7 @@ app.post("/api/key", async (req, res) => {
   } catch (e) {
     return res.status(400).json({ error: friendly(e) });
   }
-  await writeJSON(CONFIG, { ...(await readJSON(CONFIG, {})), geminiKey: key });
+  await updateConfig({ geminiKey: key });
   KEY = key; ai = new GoogleGenAI({ apiKey: key });
   res.json({ ok: true });
 });
@@ -361,7 +405,7 @@ app.post("/api/key", async (req, res) => {
 app.get("/api/lectures", async (_req, res) => {
   const ids = (await fs.readdir(DATA, { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name);
   const list = (await Promise.all(ids.map(getMeta))).filter(Boolean);
-  list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   res.json(list);
 });
 
@@ -412,6 +456,7 @@ app.post("/api/recordings", async (req, res) => {
 
 app.post("/api/recordings/:rid/chunk", express.raw({ type: () => true, limit: "20mb" }), async (req, res) => {
   if (!validRid(req.params.rid)) return res.status(404).end();
+  if (!(await fs.stat(recInfo(req.params.rid)).catch(() => null))) return res.status(404).json({ error: "Recording not found." });
   try { await fs.appendFile(recFile(req.params.rid), req.body); res.json({ ok: true }); }
   catch { res.status(404).json({ error: "Recording not found." }); }
 });
@@ -442,8 +487,8 @@ app.get("/api/recordings/unfinished", async (_req, res) => {
     const st = await fs.stat(recFile(m[1])).catch(() => null);
     if (!info || !st) continue;
     if (Date.now() - st.mtimeMs < 45000) continue; // still being recorded
-    if (st.size < 20000) { fs.rm(recFile(m[1]), { force: true }); fs.rm(path.join(TMP, f), { force: true }); continue; }
-    out.push({ ...info, minutes: Math.max(1, Math.round(st.size * 8 / 32000 / 60)) });
+    if (st.size < 20000) { await fs.rm(recFile(m[1]), { force: true }); await fs.rm(path.join(TMP, f), { force: true }); continue; }
+    out.push({ ...info, minutes: Math.max(1, Math.round((st.mtimeMs - Date.parse(info.startedAt)) / 60000)) });
   }
   res.json(out);
 });
@@ -504,11 +549,16 @@ Rules:
 - Translate faithfully. Do not add or remove information.
 
 ${JSON.stringify(src)}`,
-      config: { responseMimeType: "application/json", responseSchema: NOTES_SCHEMA },
+      config: { responseMimeType: "application/json", responseSchema: NOTES_SCHEMA, maxOutputTokens: 32768 },
     });
-    const out = JSON.parse(r.text);
+    const out = JSON.parse(textOf(r));
+    if (!out || typeof out.summary !== "string") throw new Error("Gemini's answer came back incomplete. Try again.");
     out.lang = lang;
-    out.questions = (out.questions || []).map((q, i) => ({ ...q, kind: notes.questions?.[i]?.kind || q.kind, time: notes.questions?.[i]?.time || q.time }));
+    // times come from the original, never from the translation
+    const sameTime = (list, orig) => (Array.isArray(list) ? list : []).map((x, i) => ({ ...x, time: orig?.[i]?.time ?? x.time }));
+    out.topics = sameTime(out.topics, notes.topics);
+    out.terms = sameTime(out.terms, notes.terms);
+    out.questions = tidyQuestions(sameTime(out.questions, notes.questions));
     await writeJSON(file, out);
     res.json({ notes: out });
   } catch (e) {
@@ -518,6 +568,7 @@ ${JSON.stringify(src)}`,
 
 app.post("/api/lectures/:id/retry", async (req, res) => {
   if (!validId(req.params.id) || !(await getMeta(req.params.id))) return res.status(404).end();
+  if (processing === req.params.id || queue.includes(req.params.id)) return res.json({ ok: true }); // already on it
   await setMeta(req.params.id, { status: "queued", error: "", notesLang: NOTES_LANG });
   enqueue(req.params.id);
   res.json({ ok: true });
@@ -544,7 +595,7 @@ app.post("/api/lectures/:id/ask", async (req, res) => {
     const r = await generate({
       contents: askPrompt(meta, notes, question, chat, LANGS[req.body.lang] ? req.body.lang : NOTES_LANG),
     });
-    const answer = (r.text || "").trim();
+    const answer = textOf(r);
     chat.push({ role: "user", text: question }, { role: "model", text: answer });
     await writeJSON(chatFile, chat.slice(-40));
     res.json({ answer });
@@ -569,7 +620,7 @@ async function readyLectures() {
     const notes = await readJSON(path.join(dir(id), "notes.json"));
     if (notes) out.push({ meta, notes });
   }
-  return out.sort((a, b) => b.meta.createdAt.localeCompare(a.meta.createdAt));
+  return out.sort((a, b) => String(b.meta.createdAt || "").localeCompare(String(a.meta.createdAt || "")));
 }
 
 app.get("/api/search", async (req, res) => {
@@ -627,13 +678,20 @@ app.post("/api/ask", async (req, res) => {
     const r = await generate({
       contents: libraryPrompt(lectures, question, chat, LANGS[req.body.lang] ? req.body.lang : NOTES_LANG),
     });
-    const answer = (r.text || "").trim();
+    const answer = textOf(r);
     chat.push({ role: "user", text: question }, { role: "model", text: answer, refs });
     await writeJSON(CHAT, chat.slice(-40));
     res.json({ answer, refs });
   } catch (e) {
     res.status(502).json({ error: friendly(e) });
   }
+});
+
+// errors from uploads (file too big, broken request) as a clear message instead of a web page
+app.use((err, _req, res, _next) => {
+  if (err?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "This file is bigger than 1 GB. Try a shorter or compressed recording." });
+  console.error(err);
+  res.status(err?.status || 500).json({ error: "Something went wrong. Please try again." });
 });
 
 // resume anything that was interrupted
