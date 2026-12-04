@@ -6,7 +6,7 @@
   <a href="https://github.com/mohamad-mhajna/lecturebuddy/releases/latest"><img src="https://img.shields.io/github/v/release/mohamad-mhajna/lecturebuddy?label=download&color=2F54D9" alt="Download"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2F54D9" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Gemini-free%20tier-E5402F" alt="Gemini free tier">
-  <img src="https://img.shields.io/badge/English%20%C2%B7%20%D7%A2%D7%91%D7%A8%D7%99%D7%AA%20%C2%B7%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-notes-111827" alt="English, Hebrew, Arabic">
+  <img src="https://img.shields.io/badge/notes-EN%20%C2%B7%20HE%20%C2%B7%20AR-111827" alt="Notes in English, Hebrew and Arabic">
 </p>
 
 <p align="center">
